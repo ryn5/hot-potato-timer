@@ -330,8 +330,13 @@
         <p id="q-text" class="text-base sm:text-lg font-semibold leading-snug text-[var(--foreground)]">Loading question…</p>
 
         <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--card-border)]">
-          <button id="answer-toggle" type="button"
-            class="text-xs font-semibold text-[var(--link)] hover:underline cursor-pointer shrink-0">Show answer</button>
+          <button id="answer-toggle" type="button" role="switch" aria-checked="false"
+            class="inline-flex items-center gap-2 text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors cursor-pointer shrink-0 select-none">
+            <span id="answer-switch-track" class="relative inline-flex h-4 w-7 items-center rounded-full bg-[var(--border)] transition-colors duration-200">
+              <span id="answer-switch-thumb" class="inline-block h-3 w-3 transform rounded-full bg-[var(--card)] shadow-sm transition-transform duration-200 translate-x-0.5"></span>
+            </span>
+            <span id="answer-toggle-label">Show answers</span>
+          </button>
           <span id="q-answer" class="text-xs font-bold text-[var(--success)] text-right hidden"></span>
         </div>
       </div>
@@ -377,6 +382,7 @@
   <script>
     const RAW_QUESTIONS = window.RAW_QUESTIONS || [];
     const STORAGE_KEY_SEEN = 'hot_potato_seen_v1';
+    const STORAGE_KEY_ANSWERS = 'hot_potato_show_answers_v1';
     const CIRCUMFERENCE = 2 * Math.PI * 69; // 433.540
 
     // DOM elements
@@ -419,6 +425,9 @@
     const qText = document.getElementById('q-text');
     const qAnswer = document.getElementById('q-answer');
     const answerToggle = document.getElementById('answer-toggle');
+    const answerSwitchTrack = document.getElementById('answer-switch-track');
+    const answerSwitchThumb = document.getElementById('answer-switch-thumb');
+    const answerToggleLabel = document.getElementById('answer-toggle-label');
     const skipBtn = document.getElementById('skip-btn');
     const shuffleBtn = document.getElementById('shuffle-btn');
 
@@ -522,14 +531,37 @@
       renderQuestion(animate);
     }
 
+    function loadShowAnswers() {
+      try {
+        return localStorage.getItem(STORAGE_KEY_ANSWERS) === '1';
+      } catch {
+        return false;
+      }
+    }
+
+    function saveShowAnswers() {
+      try {
+        localStorage.setItem(STORAGE_KEY_ANSWERS, answerVisible ? '1' : '0');
+      } catch {
+        // Ignore storage errors in restricted iframes
+      }
+    }
+
+    function syncAnswerToggleUI() {
+      qAnswer.classList.toggle('hidden', !answerVisible);
+      answerToggle.setAttribute('aria-checked', answerVisible ? 'true' : 'false');
+      answerToggleLabel.textContent = answerVisible ? 'Hide answers' : 'Show answers';
+      answerSwitchTrack.style.backgroundColor = answerVisible ? 'var(--primary)' : 'var(--border)';
+      answerSwitchThumb.classList.toggle('translate-x-3.5', answerVisible);
+      answerSwitchThumb.classList.toggle('translate-x-0.5', !answerVisible);
+    }
+
     function renderQuestion(animate = false) {
       if (!currentQuestion) return;
       qCategory.textContent = currentQuestion.category;
       qText.textContent = currentQuestion.question;
       qAnswer.textContent = currentQuestion.answer;
-      answerVisible = false;
-      qAnswer.classList.add('hidden');
-      answerToggle.textContent = 'Show answer';
+      syncAnswerToggleUI();
       updateDeckCounter();
 
       if (animate) {
@@ -549,8 +581,8 @@
 
     function toggleAnswer() {
       answerVisible = !answerVisible;
-      qAnswer.classList.toggle('hidden', !answerVisible);
-      answerToggle.textContent = answerVisible ? 'Hide answer' : 'Show answer';
+      saveShowAnswers();
+      syncAnswerToggleUI();
     }
 
     // Visual effects: potato toss & ember burst
@@ -973,6 +1005,7 @@
 
     // Init
     seenIds = loadSeenIds();
+    answerVisible = loadShowAnswers();
     syncConfigUI();
     buildDeck(false);
     drawQuestion(false);
