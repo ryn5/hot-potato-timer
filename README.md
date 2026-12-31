@@ -2,6 +2,8 @@
 
 An interactive, single-file countdown timer built for Hot Potato trivia games.
 
+**[Play it live on GitHub Pages →](https://ryn5.github.io/hot-potato-timer/)**
+
 ## Features
 
 - **Adjustable Start Time:** Defaults to `30s` (adjust with `−` / `+` in 5-second steps or type any duration from 1–600s).
@@ -25,4 +27,4 @@ An interactive, single-file countdown timer built for Hot Potato trivia games.
 
 ## Usage
 
-Open `index.html` directly in any browser—no build step or server required. To host it online, enable **GitHub Pages** for this repository (`main` branch, root folder).
+Play directly at **[https://ryn5.github.io/hot-potato-timer/](https://ryn5.github.io/hot-potato-timer/)**, or open `index.html` locally in any browser—no build step or server required.
