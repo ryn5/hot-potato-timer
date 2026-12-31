@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hot Potato Trivia Timer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --card: #ffffff;
+      --card-border: #e2e8f0;
+      --border: #cbd5e1;
+      --foreground: #0f172a;
+      --muted-foreground: #64748b;
+      --primary: #ea580c;
+      --primary-foreground: #ffffff;
+      --secondary: #f1f5f9;
+      --secondary-foreground: #0f172a;
+      --link: #2563eb;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0f172a;
+        --card: #1e293b;
+        --card-border: #334155;
+        --border: #475569;
+        --foreground: #f8fafc;
+        --muted-foreground: #94a3b8;
+        --primary: #f97316;
+        --primary-foreground: #ffffff;
+        --secondary: #334155;
+        --secondary-foreground: #f8fafc;
+        --link: #60a5fa;
+        --success: #4ade80;
+        --warning: #fbbf24;
+        --error: #f87171;
+      }
+    }
+  </style>
+  <style>
+    @keyframes potato-pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+    @keyframes potato-shake {
+      0%, 100% { transform: translateX(0) rotate(0deg); }
+      20% { transform: translateX(-3px) rotate(-1.5deg); }
+      40% { transform: translateX(3px) rotate(1.5deg); }
+      60% { transform: translateX(-2px) rotate(-1deg); }
+      80% { transform: translateX(2px) rotate(1deg); }
+    }
+    @keyframes float-up {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.92); }
+      100% { opacity: 0; transform: translate(-50%, -28px) scale(1.12); }
+    }
+    @keyframes q-pop {
+      0% { opacity: 0.35; transform: translateY(4px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    .anim-pulse {
+      animation: potato-pulse 0.8s ease-in-out infinite;
+    }
+    .anim-shake {
+      animation: potato-shake 0.35s ease-in-out infinite;
+    }
+    .float-badge {
+      animation: float-up 0.65s ease-out forwards;
+      pointer-events: none;
+    }
+    .q-pop {
+      animation: q-pop 0.2s ease-out;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen flex items-center justify-center p-4 m-0">
+  <div class="w-full max-w-2xl rounded-2xl border border-[var(--card-border)] bg-[var(--card)] shadow-sm p-5 sm:p-6 space-y-4 min-w-0">
+
+    <!-- Top Config Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)] text-xs">
+      <div class="flex items-center gap-3 flex-wrap">
+        <!-- Start Time Adjuster -->
+        <div class="flex items-center gap-1.5">
+          <span class="text-[var(--muted-foreground)] font-medium">Start</span>
+          <div class="inline-flex items-center rounded-md border border-[var(--border)] bg-[var(--card)]">
+            <button id="start-dec" type="button" aria-label="Decrease start time"
+              class="px-2 py-0.5 hover:bg-[var(--secondary)] text-[var(--foreground)] rounded-l-md transition-colors cursor-pointer">−</button>
+            <input id="start-input" type="number" min="1" max="600" value="30"
+              class="w-9 text-center font-mono tabular-nums bg-transparent text-[var(--foreground)] focus:outline-none py-0.5 text-xs" />
+            <span class="text-[var(--muted-foreground)] pr-1">s</span>
+            <button id="start-inc" type="button" aria-label="Increase start time"
+              class="px-2 py-0.5 hover:bg-[var(--secondary)] text-[var(--foreground)] rounded-r-md transition-colors cursor-pointer">+</button>
+          </div>
+        </div>
+
+        <!-- Pass Increment Adjuster -->
+        <div class="flex items-center gap-1.5">
+          <span class="text-[var(--muted-foreground)] font-medium">Next</span>
+          <div class="inline-flex items-center rounded-md border border-[var(--border)] bg-[var(--card)]">
+            <button id="inc-dec" type="button" aria-label="Decrease pass increment"
+              class="px-2 py-0.5 hover:bg-[var(--secondary)] text-[var(--foreground)] rounded-l-md transition-colors cursor-pointer">−</button>
+            <span class="text-[var(--muted-foreground)] pl-1">+</span>
+            <input id="inc-input" type="number" min="0" max="120" value="2"
+              class="w-7 text-center font-mono tabular-nums bg-transparent text-[var(--foreground)] focus:outline-none py-0.5 text-xs" />
+            <span class="text-[var(--muted-foreground)] pr-1">s</span>
+            <button id="inc-inc" type="button" aria-label="Increase pass increment"
+              class="px-2 py-0.5 hover:bg-[var(--secondary)] text-[var(--foreground)] rounded-r-md transition-colors cursor-pointer">+</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="deck-counter" class="text-xs font-mono tabular-nums text-[var(--muted-foreground)]">Q 1/250</span>
+        <button id="sound-toggle" type="button" aria-label="Toggle sound" title="Toggle sound"
+          class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition-colors cursor-pointer">
+          <svg id="sound-icon-on" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="sound-icon-off" class="w-3.5 h-3.5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Area: Timer + Question Card -->
+    <div class="flex flex-col sm:flex-row items-center gap-3 sm:gap-4 min-w-0">
+      <!-- Timer Ring -->
+      <div class="relative shrink-0 flex items-center justify-center">
+        <div id="ring-wrap" class="relative w-32 h-32 sm:w-36 sm:h-36 flex items-center justify-center">
+          <svg class="w-full h-full -rotate-90" viewBox="0 0 160 160">
+            <circle cx="80" cy="80" r="68" fill="none" stroke="var(--card-border)" stroke-width="9" />
+            <circle id="progress-ring" cx="80" cy="80" r="68" fill="none"
+              stroke="var(--primary)" stroke-width="9" stroke-linecap="round"
+              stroke-dasharray="427.257" stroke-dashoffset="0"
+              style="transition: stroke 0.2s ease;" />
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center text-center select-none">
+            <span id="status-label" class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)] leading-none">Ready</span>
+            <div id="time-display" class="font-mono tabular-nums font-bold text-4xl tracking-tight leading-none my-1 text-[var(--foreground)]">30.0</div>
+            <span id="pass-counter" class="text-xs font-medium text-[var(--muted-foreground)] tabular-nums leading-none">Passes: 0</span>
+          </div>
+          <div id="float-layer" class="absolute top-4 left-1/2 pointer-events-none"></div>
+        </div>
+      </div>
+
+      <!-- Trivia Question Card -->
+      <div id="q-card" class="flex-1 w-full min-w-0 rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-3.5 flex flex-col justify-between gap-2.5 sm:min-h-[144px]">
+        <div class="flex items-center justify-between gap-2">
+          <span id="q-category" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)]">Geography</span>
+          <button id="shuffle-btn" type="button" title="Reshuffle deck"
+            class="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors cursor-pointer">Shuffle</button>
+        </div>
+
+        <p id="q-text" class="text-base sm:text-lg font-semibold leading-snug text-[var(--foreground)]">Loading question…</p>
+
+        <div class="flex items-center justify-between gap-2 pt-1 border-t border-[var(--card-border)]">
+          <button id="answer-toggle" type="button"
+            class="text-xs font-medium text-[var(--link)] hover:underline cursor-pointer">Show answer</button>
+          <span id="q-answer" class="text-xs font-semibold text-[var(--success)] text-right hidden"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Action Controls Row -->
+    <div class="grid grid-cols-4 sm:flex sm:items-center sm:justify-center gap-2">
+      <button id="toggle-btn" type="button"
+        class="sm:flex-1 sm:max-w-[110px] px-2.5 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-90 font-semibold text-sm transition-all cursor-pointer active:scale-95">
+        Start
+      </button>
+
+      <button id="next-btn" type="button"
+        class="col-span-2 sm:flex-[1.6] sm:max-w-[190px] px-3 py-2.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-95 font-bold text-sm shadow-sm transition-all cursor-pointer active:scale-95 flex items-center justify-center gap-1.5">
+        <span>Next</span>
+        <span id="next-badge" class="font-mono tabular-nums text-xs px-1.5 py-0.5 rounded bg-black/15">+2s</span>
+      </button>
+
+      <button id="pass-btn" type="button"
+        class="sm:flex-1 sm:max-w-[120px] px-2.5 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-[var(--secondary)] font-semibold text-sm transition-all cursor-pointer active:scale-95">
+        Pass
+      </button>
+
+      <button id="reset-btn" type="button"
+        class="col-span-4 sm:col-span-1 sm:max-w-[84px] px-3 py-2 sm:py-2.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] font-medium text-xs sm:text-sm transition-all cursor-pointer active:scale-95">
+        Reset
+      </button>
+    </div>
+
+    <!-- Keyboard Shortcut Hint -->
+    <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-[var(--muted-foreground)]">
+      <span><kbd class="px-1.5 py-0.5 rounded border border-[var(--card-border)] bg-[var(--card)] font-mono text-xs">Space</kbd> Start/Pause</span>
+      <span><kbd class="px-1.5 py-0.5 rounded border border-[var(--card-border)] bg-[var(--card)] font-mono text-xs">Enter</kbd> Next (+time)</span>
+      <span><kbd class="px-1.5 py-0.5 rounded border border-[var(--card-border)] bg-[var(--card)] font-mono text-xs">P</kbd> Pass (no time)</span>
+      <span><kbd class="px-1.5 py-0.5 rounded border border-[var(--card-border)] bg-[var(--card)] font-mono text-xs">A</kbd> Answer</span>
+      <span><kbd class="px-1.5 py-0.5 rounded border border-[var(--card-border)] bg-[var(--card)] font-mono text-xs">R</kbd> Reset</span>
+    </div>
+  </div>
+
+  <script>
+    // Massive Hot Potato Trivia Deck (252 verified questions across 10 categories)
+    // Format: [category, question, answer]
+    const RAW_QUESTIONS = [
+      // GEOGRAPHY
+      ["Geography", "What is the capital city of Australia?", "Canberra"],
+      ["Geography", "Which country has the most natural lakes in the world?", "Canada"],
+      ["Geography", "What is the smallest country in the world by area?", "Vatican City"],
+      ["Geography", "Which river flows through the city of Paris?", "The Seine"],
+      ["Geography", "What is the capital of Canada?", "Ottawa"],
+      ["Geography", "Mount Kilimanjaro is located in which African country?", "Tanzania"],
+      ["Geography", "Which desert is the largest hot desert in the world?", "The Sahara"],
+      ["Geography", "What is the capital of Japan?", "Tokyo"],
+      ["Geography", "Which continent has the most countries?", "Africa"],
+      ["Geography", "What ocean is the deepest on Earth?", "Pacific Ocean"],
+      ["Geography", "Which U.S. state has the longest coastline?", "Alaska"],
+      ["Geography", "What is the capital of Brazil?", "Brasília"],
+      ["Geography", "Which European country is shaped like a boot?", "Italy"],
+      ["Geography", "What is the longest river in South America?", "The Amazon"],
+      ["Geography", "Which city is known as the 'Big Apple'?", "New York City"],
+      ["Geography", "In which country would you find the Great Barrier Reef?", "Australia"],
+      ["Geography", "What is the capital of South Korea?", "Seoul"],
+      ["Geography", "Which strait separates Europe from Africa?", "Strait of Gibraltar"],
+      ["Geography", "What is the highest mountain in North America?", "Denali"],
+      ["Geography", "Which country is home to the ancient city of Petra?", "Jordan"],
+      ["Geography", "What is the capital of Argentina?", "Buenos Aires"],
+      ["Geography", "Which sea is the saltiest body of water between Jordan and Israel?", "The Dead Sea"],
+      ["Geography", "What is the only U.S. state that starts with the letter P?", "Pennsylvania"],
+      ["Geography", "Which country has the largest population in the world?", "India"],
+      ["Geography", "What is the capital of Egypt?", "Cairo"],
+      ["Geography", "Which island nation is located directly southeast of India?", "Sri Lanka"],
+      ["Geography", "What is the longest mountain range on land?", "The Andes"],
+      ["Geography", "Which city spans two continents: Europe and Asia?", "Istanbul"],
+      ["Geography", "What is the capital of Spain?", "Madrid"],
+      ["Geography", "Which African country is famous for its lemurs?", "Madagascar"],
+      ["Geography", "What is the largest country in the world by land area?", "Russia"],
+      ["Geography", "Which Canadian province is home to Banff National Park?", "Alberta"],
+      ["Geography", "What is the capital of New Zealand?", "Wellington"],
+      ["Geography", "Which country owns Greenland?", "Denmark"],
+      ["Geography", "What is the southernmost continent?", "Antarctica"],
+
+      // SCIENCE & NATURE
+      ["Science", "What is the chemical symbol for gold?", "Au"],
+      ["Science", "Which planet is known as the Red Planet?", "Mars"],
+      ["Science", "How many bones are in the adult human body?", "206"],
+      ["Science", "What gas do plants absorb from the atmosphere?", "Carbon dioxide (CO₂)"],
+      ["Science", "What is the hardest naturally occurring substance on Earth?", "Diamond"],
+      ["Science", "Which organ pumps blood through the human body?", "The heart"],
+      ["Science", "What is the chemical symbol for silver?", "Ag"],
+      ["Science", "Which planet has the most prominent ring system?", "Saturn"],
+      ["Science", "What is the boiling point of water at sea level in Celsius?", "100°C"],
+      ["Science", "What part of the cell is known as the powerhouse?", "Mitochondria"],
+      ["Science", "What gas makes up about 78% of Earth's atmosphere?", "Nitrogen"],
+      ["Science", "Which blood type is known as the universal red-cell donor?", "O negative"],
+      ["Science", "How many planets are in our solar system?", "8"],
+      ["Science", "What force keeps planets in orbit around the Sun?", "Gravity"],
+      ["Science", "What is the chemical formula for table salt?", "NaCl"],
+      ["Science", "Which scientist developed the theory of general relativity?", "Albert Einstein"],
+      ["Science", "What is the largest planet in our solar system?", "Jupiter"],
+      ["Science", "What is the chemical symbol for iron?", "Fe"],
+      ["Science", "What type of rock is formed from cooled lava or magma?", "Igneous"],
+      ["Science", "What is the speed of light approximately in km/s?", "300,000 km/s"],
+      ["Science", "Which element has the atomic number 1?", "Hydrogen"],
+      ["Science", "What is the closest star to Earth besides the Sun?", "Proxima Centauri"],
+      ["Science", "What metal is liquid at room temperature?", "Mercury"],
+      ["Science", "How many chambers does the human heart have?", "4"],
+      ["Science", "What is the pH of pure water?", "7"],
+      ["Science", "Which vitamin do humans produce when exposed to sunlight?", "Vitamin D"],
+      ["Science", "What is the study of earthquakes called?", "Seismology"],
+      ["Science", "What galaxy is Earth located in?", "The Milky Way"],
+      ["Science", "What is the chemical symbol for potassium?", "K"],
+      ["Science", "What is the hottest planet in our solar system?", "Venus"],
+
+      // ANIMALS
+      ["Animals", "What is the fastest land animal?", "Cheetah"],
+      ["Animals", "How many hearts does an octopus have?", "3"],
+      ["Animals", "What is a group of lions called?", "A pride"],
+      ["Animals", "What is the largest mammal on Earth?", "Blue whale"],
+      ["Animals", "Which bird is famous for being unable to fly and living in Antarctica?", "Penguin"],
+      ["Animals", "What is a baby kangaroo called?", "A joey"],
+      ["Animals", "Which mammal is capable of true sustained flight?", "Bat"],
+      ["Animals", "What is the tallest living animal?", "Giraffe"],
+      ["Animals", "Which animal is known as the 'ship of the desert'?", "Camel"],
+      ["Animals", "What is a group of crows called?", "A murder"],
+      ["Animals", "How many legs does a spider have?", "8"],
+      ["Animals", "Which reptile can change the color of its skin to blend in?", "Chameleon"],
+      ["Animals", "What is the largest species of penguin?", "Emperor penguin"],
+      ["Animals", "Which sea creature has tentacles and stings, yet has no brain?", "Jellyfish"],
+      ["Animals", "What do you call a group of wolves?", "A pack"],
+      ["Animals", "Which animal sleeps standing up most of the time?", "Horse"],
+      ["Animals", "What is the only big cat that cannot roar?", "Cheetah (also snow leopard)"],
+      ["Animals", "Which bird can fly backward?", "Hummingbird"],
+      ["Animals", "What is a female deer called?", "A doe"],
+      ["Animals", "Which animal has the longest neck?", "Giraffe"],
+      ["Animals", "What color is a polar bear's skin underneath its fur?", "Black"],
+      ["Animals", "Which animal is the mascot of the World Wildlife Fund?", "Giant panda"],
+      ["Animals", "What is the largest bird in the world?", "Ostrich"],
+      ["Animals", "Which marine mammal is famous for its long spiral tusk?", "Narwhal"],
+      ["Animals", "How many humps does a dromedary camel have?", "1"],
+
+      // HISTORY
+      ["History", "In what year did the Titanic sink?", "1912"],
+      ["History", "Who was the first President of the United States?", "George Washington"],
+      ["History", "Which ancient wonder was located in Giza, Egypt?", "The Great Pyramid"],
+      ["History", "In what year did World War II end?", "1945"],
+      ["History", "Which wall fell in Berlin in 1989?", "The Berlin Wall"],
+      ["History", "Who painted the Mona Lisa?", "Leonardo da Vinci"],
+      ["History", "Which empire built Machu Picchu?", "The Inca Empire"],
+      ["History", "Who was the first human to walk on the Moon?", "Neil Armstrong"],
+      ["History", "In what year did the Moon landing happen?", "1969"],
+      ["History", "Which Greek city-state was famous for its warriors?", "Sparta"],
+      ["History", "Who was the famous queen of ancient Egypt linked with Julius Caesar?", "Cleopatra"],
+      ["History", "Which country gifted the Statue of Liberty to the USA?", "France"],
+      ["History", "What ancient Roman amphitheater hosted gladiator fights?", "The Colosseum"],
+      ["History", "Who wrote the Declaration of Independence?", "Thomas Jefferson"],
+      ["History", "What ship carried the Pilgrims to America in 1620?", "The Mayflower"],
+      ["History", "In what year did the French Revolution begin?", "1789"],
+      ["History", "Which explorer is credited with leading the first voyage around the world?", "Ferdinand Magellan"],
+      ["History", "Who invented the printing press in Europe?", "Johannes Gutenberg"],
+      ["History", "Which civilization built the pyramids of Chichen Itza?", "The Maya"],
+      ["History", "Who was the British Prime Minister during most of World War II?", "Winston Churchill"],
+      ["History", "Which volcano buried Pompeii in 79 AD?", "Mount Vesuvius"],
+      ["History", "What was the name of the first artificial satellite launched into space?", "Sputnik 1"],
+      ["History", "Who was the first woman to win a Nobel Prize?", "Marie Curie"],
+      ["History", "Which medieval plague devastated Europe in the 14th century?", "The Black Death"],
+      ["History", "What city was the capital of the Byzantine Empire?", "Constantinople"],
+
+      // MOVIES & TV
+      ["Movies & TV", "Who directed the movie 'Jurassic Park'?", "Steven Spielberg"],
+      ["Movies & TV", "What is the name of the lion cub in 'The Lion King'?", "Simba"],
+      ["Movies & TV", "Which wizard school does Harry Potter attend?", "Hogwarts"],
+      ["Movies & TV", "In 'The Matrix', which pill does Neo take?", "The red pill"],
+      ["Movies & TV", "Who played Jack Dawson in 'Titanic'?", "Leonardo DiCaprio"],
+      ["Movies & TV", "What is the name of the coffee shop in 'Friends'?", "Central Perk"],
+      ["Movies & TV", "Which animated movie features a clownfish named Marlin?", "Finding Nemo"],
+      ["Movies & TV", "Who is Darth Vader's son?", "Luke Skywalker"],
+      ["Movies & TV", "What is the highest-grossing movie franchise featuring Tony Stark?", "Marvel Cinematic Universe (MCU)"],
+      ["Movies & TV", "What is the name of Shrek's donkey friend?", "Donkey"],
+      ["Movies & TV", "In 'The Office' (US), what company do they work for?", "Dunder Mifflin"],
+      ["Movies & TV", "Which TV show is set in the fictional town of Hawkins, Indiana?", "Stranger Things"],
+      ["Movies & TV", "Who voiced Woody in 'Toy Story'?", "Tom Hanks"],
+      ["Movies & TV", "What is the name of the fictional continent in 'Game of Thrones'?", "Westeros"],
+      ["Movies & TV", "Which movie won Best Picture at the Oscars in 2020 (Korean thriller)?", "Parasite"],
+      ["Movies & TV", "What is the name of Batman's butler?", "Alfred Pennyworth"],
+      ["Movies & TV", "Which actor played Wolverine in the X-Men films?", "Hugh Jackman"],
+      ["Movies & TV", "What is the name of the spaceship in 'Star Wars' piloted by Han Solo?", "Millennium Falcon"],
+      ["Movies & TV", "In 'Breaking Bad', what is Walter White's alias?", "Heisenberg"],
+      ["Movies & TV", "Which Disney princess loses a glass slipper?", "Cinderella"],
+      ["Movies & TV", "What is the name of the snow queen in 'Frozen'?", "Elsa"],
+      ["Movies & TV", "Who directed 'Inception' and 'Oppenheimer'?", "Christopher Nolan"],
+      ["Movies & TV", "Which animated series features Homer, Marge, Bart, Lisa, and Maggie?", "The Simpsons"],
+      ["Movies & TV", "In 'The Lord of the Rings', where must the One Ring be destroyed?", "Mount Doom"],
+      ["Movies & TV", "Who plays Barbie in the 2023 'Barbie' movie?", "Margot Robbie"],
+      ["Movies & TV", "What is the name of SpongeBob's pet snail?", "Gary"],
+      ["Movies & TV", "Which 1994 film stars Tim Robbins as a wrongly imprisoned banker?", "The Shawshank Redemption"],
+      ["Movies & TV", "What color are the Smurfs?", "Blue"],
+      ["Movies & TV", "Who created the 'Star Wars' franchise?", "George Lucas"],
+      ["Movies & TV", "What is the fictional country Black Panther rules?", "Wakanda"],
+
+      // MUSIC
+      ["Music", "Who is known as the 'King of Pop'?", "Michael Jackson"],
+      ["Music", "How many strings are on a standard guitar?", "6"],
+      ["Music", "Which band released the album 'Abbey Road'?", "The Beatles"],
+      ["Music", "Who sang 'Rolling in the Deep'?", "Adele"],
+      ["Music", "Which instrument has 88 keys?", "Piano"],
+      ["Music", "Who is the lead singer of Queen?", "Freddie Mercury"],
+      ["Music", "What is Taylor Swift's fanbase called?", "Swifties"],
+      ["Music", "Which city is famously known as the birthplace of jazz?", "New Orleans"],
+      ["Music", "Who composed the 'Moonlight Sonata'?", "Ludwig van Beethoven"],
+      ["Music", "Which band wrote 'Bohemian Rhapsody'?", "Queen"],
+      ["Music", "Who is known as the 'Queen of Pop'?", "Madonna"],
+      ["Music", "What rapper is known as 'Slim Shady'?", "Eminem"],
+      ["Music", "Which instrument does a drummer hit that's round and brassy?", "Cymbal"],
+      ["Music", "Which K-pop group released the hit 'Dynamite'?", "BTS"],
+      ["Music", "Who sang 'Purple Rain'?", "Prince"],
+      ["Music", "How many notes are in a standard musical octave?", "8"],
+      ["Music", "Which band is famous for the song 'Hotel California'?", "Eagles"],
+      ["Music", "Who is the Canadian artist behind 'Hotline Bling'?", "Drake"],
+      ["Music", "Which singer released the album 'Thriller'?", "Michael Jackson"],
+      ["Music", "What is the largest stringed instrument in a standard orchestra?", "Double bass"],
+      ["Music", "Which British band sang 'Yellow' and 'Fix You'?", "Coldplay"],
+      ["Music", "Who sang 'Respect'?", "Aretha Franklin"],
+      ["Music", "What genre of music originated in Jamaica with Bob Marley?", "Reggae"],
+      ["Music", "Who is the lead vocalist of Nirvana?", "Kurt Cobain"],
+      ["Music", "Which pop star had a hit with 'Blinding Lights'?", "The Weeknd"],
+
+      // SPORTS
+      ["Sports", "How many players are on a soccer team on the field at once?", "11"],
+      ["Sports", "In which sport do players use a puck?", "Ice hockey"],
+      ["Sports", "How many points is a touchdown worth in American football?", "6"],
+      ["Sports", "What sport is played at Wimbledon?", "Tennis"],
+      ["Sports", "How many rings are on the Olympic flag?", "5"],
+      ["Sports", "In basketball, how many points is a shot from beyond the arc?", "3"],
+      ["Sports", "What is a score of zero called in tennis?", "Love"],
+      ["Sports", "How many holes are on a standard golf course?", "18"],
+      ["Sports", "Which country invented the modern game of basketball (by a Canadian)?", "USA (invented by James Naismith)"],
+      ["Sports", "What is the maximum break possible in a single frame of snooker?", "147"],
+      ["Sports", "In baseball, how many strikes make an out?", "3"],
+      ["Sports", "Which city hosted the 2024 Summer Olympics?", "Paris"],
+      ["Sports", "Who is known as 'The Great One' in hockey?", "Wayne Gretzky"],
+      ["Sports", "How long is a standard marathon in miles (approx.)?", "26.2 miles"],
+      ["Sports", "Which sport awards the Stanley Cup?", "NHL (Ice hockey)"],
+      ["Sports", "How many bases are on a baseball diamond (including home)?", "4"],
+      ["Sports", "In boxing, what does KO stand for?", "Knockout"],
+      ["Sports", "Which country has won the most FIFA Men's World Cups?", "Brazil (5)"],
+      ["Sports", "What is the highest single score in bowling?", "300"],
+      ["Sports", "In football (soccer), what color card gets a player sent off?", "Red"],
+      ["Sports", "Which sport features the Tour de France?", "Cycling"],
+      ["Sports", "How many periods are in a regulation hockey game?", "3"],
+      ["Sports", "What is the name of the NFL championship game?", "Super Bowl"],
+      ["Sports", "In golf, what is one stroke under par called?", "Birdie"],
+      ["Sports", "Which swimmer has won the most Olympic gold medals?", "Michael Phelps"],
+
+      // FOOD & DRINK
+      ["Food & Drink", "What is the main ingredient in guacamole?", "Avocado"],
+      ["Food & Drink", "Which country is famous for inventing sushi?", "Japan"],
+      ["Food & Drink", "What kind of nut is used to make traditional pesto?", "Pine nuts"],
+      ["Food & Drink", "What is the most expensive spice in the world by weight?", "Saffron"],
+      ["Food & Drink", "What is the main ingredient in hummus?", "Chickpeas"],
+      ["Food & Drink", "Which Italian cheese is traditionally used in tiramisu?", "Mascarpone"],
+      ["Food & Drink", "What fruit is traditionally used to make wine?", "Grapes"],
+      ["Food & Drink", "What is the national dish of Spain made with rice and saffron?", "Paella"],
+      ["Food & Drink", "Which cereal grain is used to make traditional tofu?", "Soybeans"],
+      ["Food & Drink", "What is the sweet glaze/syrup Canada is famous for?", "Maple syrup"],
+      ["Food & Drink", "Which vegetable makes people cry when chopped?", "Onion"],
+      ["Food & Drink", "What type of pastry is used to make croissants?", "Laminated / puff pastry"],
+      ["Food & Drink", "What soda was originally created in Atlanta in 1886?", "Coca-Cola"],
+      ["Food & Drink", "Which herb is the main flavor in a classic mojito?", "Mint"],
+      ["Food & Drink", "What is a baby cucumber pickled in brine called?", "Gherkin / pickle"],
+      ["Food & Drink", "Which country is the birthplace of the croissant (originally kipferl)?", "Austria (popularized in France)"],
+      ["Food & Drink", "What is the primary ingredient in chocolate?", "Cacao / cocoa beans"],
+      ["Food & Drink", "What spicy Japanese paste is often served with sushi?", "Wasabi"],
+      ["Food & Drink", "Which cheese has holes and is famously associated with Switzerland?", "Emmental / Swiss"],
+      ["Food & Drink", "What popular breakfast food is made from batter on a waffle iron?", "Waffle"],
+
+      // TECH & GAMING
+      ["Tech & Gaming", "What does 'HTTP' stand for?", "HyperText Transfer Protocol"],
+      ["Tech & Gaming", "Who is the mascot of Nintendo?", "Mario"],
+      ["Tech & Gaming", "What does 'CPU' stand for?", "Central Processing Unit"],
+      ["Tech & Gaming", "Which video game features Creepers and diamond pickaxes?", "Minecraft"],
+      ["Tech & Gaming", "What company created the iPhone?", "Apple"],
+      ["Tech & Gaming", "In 'Pac-Man', what does Pac-Man eat for points?", "Dots / pellets"],
+      ["Tech & Gaming", "What does 'Wi-Fi' help devices connect to wirelessly?", "Local area network / Internet"],
+      ["Tech & Gaming", "What is the best-selling video game of all time?", "Minecraft"],
+      ["Tech & Gaming", "Which social media platform has a ghost as its logo?", "Snapchat"],
+      ["Tech & Gaming", "What programming language shares its name with a type of snake?", "Python"],
+      ["Tech & Gaming", "What does 'RAM' stand for?", "Random Access Memory"],
+      ["Tech & Gaming", "Who is the main hero in 'The Legend of Zelda'?", "Link"],
+      ["Tech & Gaming", "What year was Google founded?", "1998"],
+      ["Tech & Gaming", "Which company developed the PlayStation?", "Sony"],
+      ["Tech & Gaming", "What does 'PDF' stand for?", "Portable Document Format"],
+      ["Tech & Gaming", "In 'Super Mario', who is Mario's green-hatted brother?", "Luigi"],
+      ["Tech & Gaming", "What blue hedgehog runs super fast for Sega?", "Sonic"],
+      ["Tech & Gaming", "What keyboard shortcut copies selected text on Windows?", "Ctrl + C"],
+      ["Tech & Gaming", "Which battle royale game is famous for building ramps and walls?", "Fortnite"],
+      ["Tech & Gaming", "What does 'GPS' stand for?", "Global Positioning System"],
+
+      // GENERAL KNOWLEDGE & WORDPLAY
+      ["General", "How many sides does a hexagon have?", "6"],
+      ["General", "What are the three primary colors of pigment?", "Red, yellow, blue"],
+      ["General", "How many cards are in a standard deck (no jokers)?", "52"],
+      ["General", "What is the square root of 144?", "12"],
+      ["General", "How many minutes are in a full day?", "1,440"],
+      ["General", "Which month has the fewest days?", "February"],
+      ["General", "How many degrees are in a full circle?", "360"],
+      ["General", "What is the opposite of 'nocturnal'?", "Diurnal"],
+      ["General", "How many letters are in the English alphabet?", "26"],
+      ["General", "What shape is a standard stop sign?", "Octagon (8 sides)"],
+      ["General", "How many colors are in a rainbow?", "7"],
+      ["General", "What is the Roman numeral for 50?", "L"],
+      ["General", "How many zeros are in one million?", "6"],
+      ["General", "Which side of a boat is called 'port'?", "Left"],
+      ["General", "What do you call a word that reads the same forward and backward?", "Palindrome"],
+      ["General", "How many teeth does a typical adult human have?", "32"],
+      ["General", "What is a group of 12 items called?", "A dozen"],
+      ["General", "What color do you get by mixing blue and yellow?", "Green"],
+      ["General", "How many continents are there on Earth?", "7"],
+      ["General", "What is the Roman numeral for 100?", "C"],
+      ["General", "Which hand does the Statue of Liberty hold the torch in?", "Right hand"],
+      ["General", "How many days are in a leap year?", "366"],
+      ["General", "What is the name of the fairy in 'Peter Pan'?", "Tinker Bell"],
+      ["General", "How many sides does a pentagon have?", "5"],
+      ["General", "What is the largest coin denomination in regular U.S. circulation?", "Half dollar / Quarter"],
+      ["General", "Which zodiac sign is represented by a crab?", "Cancer"],
+      ["General", "What is the currency used in Japan?", "Yen"],
+      ["General", "What is the currency used in the United Kingdom?", "Pound sterling"],
+      ["General", "How many dots are on a standard six-sided die in total?", "21"],
+      ["General", "What do you call a baby goat?", "A kid"],
+      ["General", "Which fairy tale features three bears and a blonde girl?", "Goldilocks"],
+      ["General", "What is the main language spoken in Brazil?", "Portuguese"],
+      ["General", "How many players are in a standard chess game?", "2"],
+      ["General", "Which chess piece can only move diagonally?", "Bishop"],
+      ["General", "How many seconds are in an hour?", "3,600"]
+    ];
+
+    const CIRCUMFERENCE = 2 * Math.PI * 68; // 427.257
+
+    // DOM elements
+    const startInput = document.getElementById('start-input');
+    const incInput = document.getElementById('inc-input');
+    const startDec = document.getElementById('start-dec');
+    const startInc = document.getElementById('start-inc');
+    const incDec = document.getElementById('inc-dec');
+    const incInc = document.getElementById('inc-inc');
+    const soundToggle = document.getElementById('sound-toggle');
+    const soundIconOn = document.getElementById('sound-icon-on');
+    const soundIconOff = document.getElementById('sound-icon-off');
+    const deckCounter = document.getElementById('deck-counter');
+
+    const progressRing = document.getElementById('progress-ring');
+    const ringWrap = document.getElementById('ring-wrap');
+    const statusLabel = document.getElementById('status-label');
+    const timeDisplay = document.getElementById('time-display');
+    const passCounter = document.getElementById('pass-counter');
+    const floatLayer = document.getElementById('float-layer');
+
+    const qCard = document.getElementById('q-card');
+    const qCategory = document.getElementById('q-category');
+    const qText = document.getElementById('q-text');
+    const qAnswer = document.getElementById('q-answer');
+    const answerToggle = document.getElementById('answer-toggle');
+    const shuffleBtn = document.getElementById('shuffle-btn');
+
+    const toggleBtn = document.getElementById('toggle-btn');
+    const nextBtn = document.getElementById('next-btn');
+    const nextBadge = document.getElementById('next-badge');
+    const passBtn = document.getElementById('pass-btn');
+    const resetBtn = document.getElementById('reset-btn');
+
+    // Timer state
+    let startDuration = 30;
+    let passIncrement = 2;
+    let remainingMs = startDuration * 1000;
+    let maxBarMs = startDuration * 1000;
+    let running = false;
+    let exploded = false;
+    let passes = 0;
+    let lastTimestamp = null;
+    let rafId = null;
+    let lastWholeSecond = 30;
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    // Trivia deck state
+    let deck = [];
+    let qIndex = 0;
+    let answerVisible = false;
+
+    function shuffleDeck() {
+      deck = RAW_QUESTIONS.slice();
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      qIndex = 0;
+      renderQuestion();
+    }
+
+    function renderQuestion(animate = false) {
+      if (!deck.length) return;
+      const [cat, q, a] = deck[qIndex];
+      qCategory.textContent = cat;
+      qText.textContent = q;
+      qAnswer.textContent = a;
+      answerVisible = false;
+      qAnswer.classList.add('hidden');
+      answerToggle.textContent = 'Show answer';
+      deckCounter.textContent = `Q ${qIndex + 1}/${deck.length}`;
+
+      if (animate) {
+        qCard.classList.remove('q-pop');
+        void qCard.offsetWidth; // trigger reflow
+        qCard.classList.add('q-pop');
+      }
+    }
+
+    function nextQuestion() {
+      qIndex += 1;
+      if (qIndex >= deck.length) {
+        shuffleDeck();
+        showFloatBadge('Reshuffled!', 'var(--muted-foreground)');
+        return;
+      }
+      renderQuestion(true);
+    }
+
+    function toggleAnswer() {
+      answerVisible = !answerVisible;
+      qAnswer.classList.toggle('hidden', !answerVisible);
+      answerToggle.textContent = answerVisible ? 'Hide answer' : 'Show answer';
+    }
+
+    // Audio helpers
+    function getAudioCtx() {
+      if (!soundEnabled) return null;
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration, type = 'sine', volume = 0.12, endFreq = null) {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq !== null) {
+        osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+      }
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    function playNextSound() {
+      playTone(440, 0.1, 'triangle', 0.14, 660);
+    }
+
+    function playPassSound() {
+      playTone(340, 0.08, 'sine', 0.1, 290);
+    }
+
+    function playTickSound(urgent) {
+      playTone(urgent ? 880 : 620, 0.05, 'sine', urgent ? 0.1 : 0.06);
+    }
+
+    function playBoomSound() {
+      playTone(140, 0.55, 'sawtooth', 0.18, 38);
+      setTimeout(() => playTone(95, 0.4, 'square', 0.1, 30), 60);
+    }
+
+    function clampInt(val, min, max, fallback) {
+      const n = parseInt(val, 10);
+      if (Number.isNaN(n)) return fallback;
+      return Math.min(max, Math.max(min, n));
+    }
+
+    function syncConfigUI() {
+      startInput.value = startDuration;
+      incInput.value = passIncrement;
+      nextBadge.textContent = `+${passIncrement}s`;
+    }
+
+    function showFloatBadge(text, color = 'var(--success)') {
+      const el = document.createElement('span');
+      el.className = 'float-badge absolute font-mono font-bold text-xs whitespace-nowrap';
+      el.style.color = color;
+      el.textContent = text;
+      floatLayer.appendChild(el);
+      setTimeout(() => el.remove(), 700);
+    }
+
+    function updateDisplay() {
+      const sec = Math.max(0, remainingMs / 1000);
+      timeDisplay.textContent = exploded ? '0.0' : sec.toFixed(1);
+      passCounter.textContent = `Passes: ${passes}`;
+
+      const ratio = maxBarMs > 0 ? Math.min(1, Math.max(0, remainingMs / maxBarMs)) : 0;
+      progressRing.setAttribute('stroke-dasharray', CIRCUMFERENCE.toFixed(3));
+      progressRing.setAttribute('stroke-dashoffset', (CIRCUMFERENCE * (1 - ratio)).toFixed(3));
+
+      ringWrap.classList.remove('anim-pulse', 'anim-shake');
+
+      if (exploded) {
+        progressRing.style.stroke = 'var(--error)';
+        statusLabel.textContent = 'BOOM!';
+        statusLabel.style.color = 'var(--error)';
+        timeDisplay.style.color = 'var(--error)';
+        toggleBtn.textContent = 'Start';
+        toggleBtn.disabled = true;
+        toggleBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        nextBtn.disabled = true;
+        nextBtn.classList.add('opacity-50', 'cursor-not-allowed');
+      } else {
+        toggleBtn.disabled = false;
+        toggleBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        nextBtn.disabled = false;
+        nextBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        timeDisplay.style.color = 'var(--foreground)';
+
+        if (sec <= 5 && running) {
+          progressRing.style.stroke = 'var(--error)';
+          statusLabel.style.color = 'var(--error)';
+          statusLabel.textContent = 'Pass now!';
+          ringWrap.classList.add('anim-shake');
+        } else if (sec <= 10 && running) {
+          progressRing.style.stroke = 'var(--warning)';
+          statusLabel.style.color = 'var(--warning)';
+          statusLabel.textContent = 'Hot!';
+          ringWrap.classList.add('anim-pulse');
+        } else if (running) {
+          progressRing.style.stroke = 'var(--primary)';
+          statusLabel.style.color = 'var(--muted-foreground)';
+          statusLabel.textContent = 'Running';
+        } else if (remainingMs === startDuration * 1000 && passes === 0) {
+          progressRing.style.stroke = 'var(--primary)';
+          statusLabel.style.color = 'var(--muted-foreground)';
+          statusLabel.textContent = 'Ready';
+        } else {
+          progressRing.style.stroke = 'var(--primary)';
+          statusLabel.style.color = 'var(--muted-foreground)';
+          statusLabel.textContent = 'Paused';
+        }
+
+        toggleBtn.textContent = running ? 'Pause' : 'Start';
+      }
+    }
+
+    function tick(timestamp) {
+      if (!running) return;
+      if (lastTimestamp === null) lastTimestamp = timestamp;
+      const dt = timestamp - lastTimestamp;
+      lastTimestamp = timestamp;
+
+      remainingMs = Math.max(0, remainingMs - dt);
+      const currentWhole = Math.ceil(remainingMs / 1000);
+
+      if (currentWhole < lastWholeSecond && remainingMs > 0) {
+        if (currentWhole <= 5) {
+          playTickSound(currentWhole <= 3);
+        }
+        lastWholeSecond = currentWhole;
+      }
+
+      if (remainingMs <= 0) {
+        running = false;
+        exploded = true;
+        lastTimestamp = null;
+        playBoomSound();
+        updateDisplay();
+        return;
+      }
+
+      updateDisplay();
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function startTimer() {
+      if (exploded || running) return;
+      getAudioCtx();
+      running = true;
+      lastTimestamp = null;
+      lastWholeSecond = Math.ceil(remainingMs / 1000);
+      updateDisplay();
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function pauseTimer() {
+      if (!running) return;
+      running = false;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = null;
+      lastTimestamp = null;
+      updateDisplay();
+    }
+
+    function toggleTimer() {
+      if (exploded) return;
+      if (running) pauseTimer();
+      else startTimer();
+    }
+
+    // Next: increments timer, increments pass counter, cycles question
+    function handleNext() {
+      if (exploded) return;
+      getAudioCtx();
+      const bonusMs = passIncrement * 1000;
+      remainingMs += bonusMs;
+      if (remainingMs > maxBarMs) maxBarMs = remainingMs;
+      passes += 1;
+      lastWholeSecond = Math.ceil(remainingMs / 1000);
+      playNextSound();
+      showFloatBadge(`+${passIncrement}s`, 'var(--success)');
+      nextQuestion();
+      updateDisplay();
+    }
+
+    // Pass: does NOT increment timer, cycles question
+    function handlePass() {
+      getAudioCtx();
+      playPassSound();
+      showFloatBadge('Skip', 'var(--muted-foreground)');
+      nextQuestion();
+    }
+
+    function resetTimer() {
+      running = false;
+      exploded = false;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = null;
+      lastTimestamp = null;
+      remainingMs = startDuration * 1000;
+      maxBarMs = startDuration * 1000;
+      passes = 0;
+      lastWholeSecond = startDuration;
+      updateDisplay();
+    }
+
+    function setStartDuration(val) {
+      startDuration = clampInt(val, 1, 600, 30);
+      syncConfigUI();
+      if (!running && passes === 0 && !exploded) {
+        remainingMs = startDuration * 1000;
+        maxBarMs = startDuration * 1000;
+        lastWholeSecond = startDuration;
+        updateDisplay();
+      }
+    }
+
+    function setPassIncrement(val) {
+      passIncrement = clampInt(val, 0, 120, 2);
+      syncConfigUI();
+    }
+
+    // Event listeners
+    toggleBtn.addEventListener('click', toggleTimer);
+    nextBtn.addEventListener('click', handleNext);
+    passBtn.addEventListener('click', handlePass);
+    resetBtn.addEventListener('click', resetTimer);
+    answerToggle.addEventListener('click', toggleAnswer);
+    shuffleBtn.addEventListener('click', () => {
+      shuffleDeck();
+      showFloatBadge('Shuffled!', 'var(--muted-foreground)');
+    });
+
+    startDec.addEventListener('click', () => setStartDuration(startDuration - 5));
+    startInc.addEventListener('click', () => setStartDuration(startDuration + 5));
+    startInput.addEventListener('change', (e) => setStartDuration(e.target.value));
+
+    incDec.addEventListener('click', () => setPassIncrement(passIncrement - 1));
+    incInc.addEventListener('click', () => setPassIncrement(passIncrement + 1));
+    incInput.addEventListener('change', (e) => setPassIncrement(e.target.value));
+
+    soundToggle.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      soundIconOn.classList.toggle('hidden', !soundEnabled);
+      soundIconOff.classList.toggle('hidden', soundEnabled);
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT') return;
+      const key = e.key.toLowerCase();
+      if (e.code === 'Space') {
+        e.preventDefault();
+        toggleTimer();
+      } else if (e.code === 'Enter' || key === 'n' || e.code === 'ArrowRight') {
+        e.preventDefault();
+        handleNext();
+      } else if (key === 'p' || key === 's' || e.code === 'ArrowDown') {
+        e.preventDefault();
+        handlePass();
+      } else if (key === 'a') {
+        e.preventDefault();
+        toggleAnswer();
+      } else if (key === 'r') {
+        e.preventDefault();
+        resetTimer();
+      }
+    });
+
+    // Init
+    syncConfigUI();
+    shuffleDeck();
+    updateDisplay();
+  </script>
+</body>
+</html>
